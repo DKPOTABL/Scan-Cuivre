@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scan câble : cuivre et inventaire</title>
+<meta name="description" content="Estime la quantité de cuivre d'un câble par mètre ou 50 cm, calcule la valeur de revente et gère un inventaire de câbles avec photo.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scan Cuivre">
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#ffffff; --txt:#1c1f24; --muted:#6b7280;
+    --accent:#b45309; --accent-2:#92400e; --line:#e5e7eb; --ok:#15803d; --danger:#b91c1c;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#111418; --card:#1b1f25; --txt:#f1f3f5; --muted:#9aa3ad; --line:#2a2f37; --accent:#f59e0b; --accent-2:#fbbf24; --ok:#4ade80; --danger:#f87171; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  main{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+  header{display:flex;align-items:center;gap:10px;margin:4px 0 14px}
+  header h1{font-size:1.25rem;margin:0}
+  .logo{width:36px;height:36px;border-radius:10px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:700}
+  h2{font-size:1rem;margin:0 0 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+  label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+  label:first-child{margin-top:0}
+  input[type=text],input[type=number],select{width:100%;font-size:1rem;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--txt);appearance:none}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .chip{border:1px solid var(--line);background:var(--bg);color:var(--txt);border-radius:999px;padding:8px 14px;font-size:.92rem;cursor:pointer}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.btn{width:100%;font-size:1rem;font-weight:600;padding:13px;border-radius:12px;border:none;background:var(--accent);color:#fff;cursor:pointer;margin-top:12px}
+  button.btn.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  button.btn.danger{background:var(--danger)}
+  .photo{display:flex;gap:12px;align-items:center}
+  .photo .thumb{width:72px;height:72px;border-radius:12px;background:var(--bg);border:1px dashed var(--line);display:grid;place-items:center;overflow:hidden;flex:0 0 72px}
+  .photo .thumb img{width:100%;height:100%;object-fit:cover}
+  .photo .thumb span{font-size:.7rem;color:var(--muted);text-align:center;padding:4px}
+  .file-btn{display:inline-block;padding:11px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:.95rem;cursor:pointer}
+  .file-btn input{display:none}
+  .results{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:var(--bg);border-radius:14px;padding:12px}
+  .stat small{display:block;color:var(--muted);font-size:.78rem;margin-bottom:4px}
+  .stat b{font-size:1.15rem}
+  .stat.wide{grid-column:1 / -1}
+  .stat.big b{font-size:1.5rem;color:var(--ok)}
+  .hint{font-size:.8rem;color:var(--muted);margin-top:8px;line-height:1.4}
+  .msg{font-size:.88rem;margin-top:8px;min-height:1.2em;color:var(--accent-2)}
+  .item{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .item:first-child{border-top:none}
+  .item .t{width:48px;height:48px;border-radius:10px;overflow:hidden;background:var(--bg);flex:0 0 48px;display:grid;place-items:center;color:var(--muted);font-size:.7rem}
+  .item .t img{width:100%;height:100%;object-fit:cover}
+  .item .info{flex:1;min-width:0}
+  .item .info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.95rem}
+  .item .info span{font-size:.82rem;color:var(--muted)}
+  .item .val{font-weight:600;font-size:.92rem;white-space:nowrap}
+  .item button{background:none;border:none;color:var(--danger);font-size:1.2rem;cursor:pointer;padding:4px 6px}
+  .totals{display:flex;justify-content:space-between;gap:10px;background:var(--bg);border-radius:14px;padding:12px;margin-bottom:10px;font-size:.95rem}
+  .empty{color:var(--muted);font-size:.9rem;padding:8px 0}
+  .hidden{display:none !important}
+  .foot{font-size:.75rem;color:var(--muted);text-align:center;margin-top:18px;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo">Cu</div>
+    <h1>Scan câble : cuivre et inventaire</h1>
+  </header>
+
+  <section class="card">
+    <h2>1. Le câble</h2>
+    <div class="photo">
+      <div class="thumb" id="thumb"><span>Pas de photo</span></div>
+      <label class="file-btn">📷 Prendre / choisir une photo
+        <input type="file" id="photoIn" accept="image/*" capture="environment">
+      </label>
+    </div>
+
+    <button class="btn sec hidden" id="scanBtn" style="margin:0 0 6px">Identifier le câble avec l'IA</button>
+    <div class="msg" id="aiMsg"></div>
+    <label for="type">Type de câble</label>
+    <select id="type">
+      <option value="nym3g25">Électrique NYM 3G2,5 (3 conducteurs)</option>
+      <option value="nym2g15">Électrique 2 x 1,5 mm² (2 conducteurs)</option>
+      <option value="nym5g6">Électrique 5G6 (5 conducteurs)</option>
+      <option value="cat">Réseau Ethernet Cat5e / Cat6 (8 brins)</option>
+      <option value="tel">Téléphone 2 fils</option>
+      <option value="coax">Coaxial TV (âme centrale seule)</option>
+      <option value="perso">Personnalisé</option>
+    </select>
+
+    <div id="customBox" class="row hidden" style="margin-top:10px">
+      <div>
+        <label for="nIn">Nombre de conducteurs</label>
+        <input type="number" id="nIn" min="1" step="1" value="2">
+      </div>
+      <div>
+        <label for="sIn">Section par conducteur (mm²)</label>
+        <input type="text" id="sIn" inputmode="decimal" value="1,5">
+      </div>
+    </div>
+
+    <label for="lenIn">Longueur (mètres)</label>
+    <input type="text" id="lenIn" inputmode="decimal" value="1">
+    <div class="chips" id="lenChips">
+      <button class="chip" data-l="0.5">50 cm</button>
+      <button class="chip on" data-l="1">1 m</button>
+      <button class="chip" data-l="2">2 m</button>
+      <button class="chip" data-l="5">5 m</button>
+      <button class="chip" data-l="10">10 m</button>
+    </div>
+
+    <label for="nameIn">Nom dans l'inventaire (facultatif)</label>
+    <input type="text" id="nameIn" placeholder="Ex : câble cuisine, lot chantier A">
+  </section>
+
+  <section class="card">
+    <h2>2. Cuivre et valeur</h2>
+    <div class="row">
+      <div>
+        <label for="priceIn">Prix du cuivre (€ / kg)</label>
+        <input type="text" id="priceIn" inputmode="decimal" value="11,5">
+      </div>
+      <div>
+        <label for="recIn">Rendement (%)</label>
+        <input type="text" id="recIn" inputmode="decimal" value="95">
+      </div>
+    </div>
+    <p class="hint">Prix de référence : le cuivre LME est vers 11,5 €/kg début décembre 2026 (<a href="https://www.westmetall.com/en/markdaten.php?action=show_table">source Westmetall</a>). Le prix varie selon le cours et l'acheteur : mets celui de ton ferrailleur. Le rendement tient compte de la gaine et des pertes au dénudage.</p>
+
+    <div class="results" style="margin-top:12px">
+      <div class="stat"><small>Cuivre pour 1 m</small><b id="kg1">-</b></div>
+      <div class="stat"><small>Valeur pour 1 m</small><b id="v1">-</b></div>
+      <div class="stat"><small>Cuivre pour 50 cm</small><b id="kg05">-</b></div>
+      <div class="stat"><small>Valeur pour 50 cm</small><b id="v05">-</b></div>
+      <div class="stat wide big"><small id="lenLabel">Pour la longueur choisie</small><b id="vL">-</b><div id="kgL" class="hint" style="margin:4px 0 0"></div></div>
+    </div>
+
+    <button class="btn" id="addBtn">+ Ajouter à l'inventaire</button>
+    <div class="msg" id="msg"></div>
+    <button class="btn sec" id="copyBtn">Copier le résumé</button>
+  </section>
+
+  <section class="card">
+    <h2>3. Inventaire</h2>
+    <div class="totals"><span>Total cuivre</span><b id="invKg">0 g</b></div>
+    <div class="totals"><span>Valeur estimée</span><b id="invVal">0,00 €</b></div>
+    <div id="invList"></div>
+    <button class="btn danger" id="clearBtn">Vider l'inventaire</button>
+  </section>
+
+  <p class="foot">Valeurs indicatives : la section réelle est souvent imprimée sur la gaine (ex : 3G2,5). Le calcul repose sur une densité du cuivre de 8,96 g/cm³. Les données restent dans ce navigateur.</p>
+</main>
+
+<script>
+const PRESETS = {
+  nym3g25: {label:'NYM 3G2,5', n:3, s:2.5},
+  nym2g15: {label:'2 x 1,5 mm²', n:2, s:1.5},
+  nym5g6:  {label:'5G6', n:5, s:6},
+  cat:     {label:'Ethernet Cat5e/6', n:8, s:0.205},
+  tel:     {label:'Téléphone 2 fils', n:2, s:0.2},
+  coax:    {label:'Coaxial TV', n:1, s:0.82},
+  perso:   {label:'Personnalisé', n:0, s:0}
+};
+const DENSITY = 0.00896; // kg de cuivre pour 1 mm² sur 1 m
+const KEY = 'scancuivre-v1';
+
+const $ = id => document.getElementById(id);
+let state = load();
+let pendingThumb = '';
+
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if(d && Array.isArray(d.inv)) return d;
+  }catch(e){}
+  return {inv:[], price:'11,5', rec:'95'};
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+}
+function num(v){ return parseFloat(String(v).replace(',', '.')) || 0; }
+function fmt(x, d){ return x.toLocaleString('fr-FR', {minimumFractionDigits:d, maximumFractionDigits:d}); }
+function fmtKg(kg){ return kg < 1 ? fmt(kg*1000, 1) + ' g' : fmt(kg, 3) + ' kg'; }
+function fmtEur(x){ return fmt(x, 2) + ' €'; }
+
+function calc(){
+  const key = $('type').value;
+  const p = PRESETS[key];
+  let n = p.n, s = p.s;
+  if(key === 'perso'){ n = parseInt($('nIn').value, 10) || 0; s = num($('sIn').value); }
+  const len = num($('lenIn').value);
+  const price = num($('priceIn').value);
+  const rec = num($('recIn').value) / 100;
+  const kgPerM = n * s * DENSITY;
+  const valPerM = kgPerM * rec * price;
+  return {
+    key, label: p.label, n, s, len,
+    kgPerM, valPerM,
+    kgL: kgPerM * len,
+    valL: valPerM * len,
+    rec, price
+  };
+}
+
+function render(){
+  const c = calc();
+  $('customBox').classList.toggle('hidden', c.key !== 'perso');
+  $('kg1').textContent = fmtKg(c.kgPerM);
+  $('v1').textContent = fmtEur(c.valPerM);
+  $('kg05').textContent = fmtKg(c.kgPerM/2);
+  $('v05').textContent = fmtEur(c.valPerM/2);
+  $('lenLabel').textContent = 'Pour ' + (c.len ? fmt(c.len, 2) + ' m' : 'la longueur choisie');
+  $('vL').textContent = fmtEur(c.valL);
+  $('kgL').textContent = 'Cuivre brut : ' + fmtKg(c.kgL) + ' (rendement ' + fmt(c.rec*100, 0) + ' %)';
+  document.querySelectorAll('#lenChips .chip').forEach(b => b.classList.toggle('on', num(b.dataset.l) === c.len));
+  renderInv();
+}
+
+function renderInv(){
+  const list = $('invList');
+  list.textContent = '';
+  let totKg = 0, totVal = 0;
+  if(!state.inv.length){
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = 'Inventaire vide pour le moment.';
+    list.appendChild(e);
+  }
+  state.inv.forEach(it => {
+    totKg += it.kg; totVal += it.val;
+    const row = document.createElement('div');
+    row.className = 'item';
+    const t = document.createElement('div');
+    t.className = 't';
+    if(it.thumb){ const img = document.createElement('img'); img.src = it.thumb; img.alt = ''; t.appendChild(img); }
+    else { t.textContent = 'Pas de photo'; }
+    const info = document.createElement('div');
+    info.className = 'info';
+    const b = document.createElement('b'); b.textContent = it.name;
+    const sp = document.createElement('span'); sp.textContent = it.type + ' · ' + fmt(it.len, 2) + ' m · ' + fmtKg(it.kg);
+    info.appendChild(b); info.appendChild(sp);
+    const v = document.createElement('div'); v.className = 'val'; v.textContent = fmtEur(it.val);
+    const del = document.createElement('button');
+    del.textContent = '×'; del.title = 'Supprimer';
+    del.addEventListener('click', () => { state.inv = state.inv.filter(x => x.id !== it.id); save(); renderInv(); });
+    row.append(t, info, v, del);
+    list.appendChild(row);
+  });
+  $('invKg').textContent = fmtKg(totKg);
+  $('invVal').textContent = fmtEur(totVal);
+}
+
+function flash(text, ok){
+  const m = $('msg');
+  m.textContent = text;
+  m.style.color = ok ? 'var(--ok)' : 'var(--accent-2)';
+  clearTimeout(flash.t);
+  flash.t = setTimeout(() => { m.textContent = ''; }, 2500);
+}
+
+$('type').addEventListener('change', render);
+['nIn','sIn','lenIn','priceIn','recIn'].forEach(id => {
+  $(id).addEventListener('input', () => {
+    if(id === 'priceIn') state.price = $('priceIn').value;
+    if(id === 'recIn') state.rec = $('recIn').value;
+    save(); render();
+  });
+});
+document.querySelectorAll('#lenChips .chip').forEach(b => {
+  b.addEventListener('click', () => { $('lenIn').value = b.dataset.l.replace('.', ','); render(); });
+});
+
+// Identification IA : disponible uniquement dans l'artifact Claude.
+// Sur GitHub Pages, window.claude n'existe pas : le bouton indique alors de choisir le type à la main.
+let lastFile = null;
+let sampleFn = null;
+if(window.claude && typeof window.claude.use === 'function'){
+  window.claude.use('sample').then(s => { sampleFn = s || null; }).catch(() => {});
+}
+
+function shrink(file, max){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const r = Math.min(max / img.width, max / img.height, 1);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error('image')), 'image/jpeg', 0.85);
+    };
+    img.onerror = () => rej(new Error('image'));
+    img.src = url;
+  });
+}
+
+async function scan(){
+  const msg = $('aiMsg');
+  if(!lastFile) return;
+  if(!sampleFn){ msg.textContent = 'Identification IA indisponible ici : choisis le type à la main.'; return; }
+  msg.textContent = 'Analyse en cours...';
+  $('scanBtn').disabled = true;
+  try{
+    const blob = await shrink(lastFile, 1024);
+    const types = Object.keys(PRESETS).filter(k => k !== 'perso').map(k => k + ' (' + PRESETS[k].label + ')').join(', ');
+    const prompt = 'Identifie le câble visible sur cette photo. Réponds uniquement avec un objet JSON, sans texte autour, de la forme {"categorie": "...", "description": "...", "conducteurs": nombre, "section_mm2": nombre, "contient_cuivre": true ou false, "confiance": "haute" ou "moyenne" ou "faible", "note": "..."}. '
+      + 'categorie : un des types proposés s il correspond vraiment, sinon "autre". Types proposés : ' + types + '. '
+      + 'conducteurs : nombre de conducteurs métalliques (une âme = 1, 2 fils = 2, câble Ethernet = 8 brins). '
+      + 'section_mm2 : section d un conducteur en mm2. Lis-la sur la gaine si elle est imprimée (3G2,5 signifie 3 conducteurs de 2,5 mm2), sinon estime-la et dis-le dans note. '
+      + 'contient_cuivre : true si le câble a des conducteurs en cuivre (électrique, réseau, téléphone, coaxial, etc.). false pour la fibre optique, un câble sans métal, ou un câble tout aluminium (dis-le dans note). '
+      + 'Si le câble n est pas clairement visible, mets confiance "faible" et explique-le dans note.';
+    const r = await sampleFn(prompt, {images: [blob], modelTier: 'quick'});
+    const text = (r && r.text) || '';
+    const a = text.indexOf('{'), b = text.lastIndexOf('}');
+    if(a < 0 || b < 0) throw new Error('format');
+    const d = JSON.parse(text.slice(a, b + 1));
+    const cat = String(d.categorie || '');
+    const sec = String(d.section_mm2 == null ? '' : d.section_mm2).replace('.', ',');
+    const n = parseInt(d.conducteurs, 10) || 0;
+    if(PRESETS[cat] && cat !== 'perso'){
+      $('type').value = cat;
+    } else {
+      $('type').value = 'perso';
+      $('nIn').value = n || 1;
+      $('sIn').value = sec || '1';
+    }
+    render();
+    const cu = d.contient_cuivre === false ? ' Attention : pas de cuivre détecté.' : '';
+    msg.textContent = (d.description || 'Câble identifié') + ' (confiance ' + (d.confiance || 'inconnue') + ').' + cu + (d.note ? ' ' + d.note : '');
+  }catch(err){
+    msg.textContent = 'Identification impossible. Choisis le type à la main.';
+  }finally{
+    $('scanBtn').disabled = false;
+  }
+}
+$('scanBtn').addEventListener('click', scan);
+
+$('photoIn').addEventListener('change', e => {
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  lastFile = file;
+  $('scanBtn').classList.remove('hidden');
+  $('aiMsg').textContent = '';
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 160;
+      const r = Math.min(max / img.width, max / img.height, 1);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      pendingThumb = c.toDataURL('image/jpeg', 0.7);
+      const th = $('thumb');
+      th.textContent = '';
+      const pi = document.createElement('img'); pi.src = pendingThumb; pi.alt = '';
+      th.appendChild(pi);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+$('addBtn').addEventListener('click', () => {
+  const c = calc();
+  if(!(c.len > 0)){ flash('Indique une longueur supérieure à 0.', false); return; }
+  if(c.key === 'perso' && !(c.n > 0 && c.s > 0)){ flash('Indique le nombre et la section des conducteurs.', false); return; }
+  const custom = $('nameIn').value.trim();
+  const item = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    name: custom || (c.label + ' · ' + fmt(c.len, 2) + ' m'),
+    type: c.label,
+    len: c.len,
+    kg: c.kgL,
+    val: c.valL,
+    thumb: pendingThumb,
+    date: new Date().toISOString()
+  };
+  state.inv.unshift(item);
+  save();
+  pendingThumb = '';
+  $('thumb').textContent = '';
+  const s = document.createElement('span'); s.textContent = 'Pas de photo'; $('thumb').appendChild(s);
+  $('photoIn').value = '';
+  $('nameIn').value = '';
+  renderInv();
+  flash('Ajouté à l\'inventaire.', true);
+});
+
+let clearArmed = false, clearTimer = null;
+$('clearBtn').addEventListener('click', () => {
+  const b = $('clearBtn');
+  if(!state.inv.length){ flash('L\'inventaire est déjà vide.', false); return; }
+  if(!clearArmed){
+    clearArmed = true;
+    b.textContent = 'Appuie encore pour tout supprimer';
+    clearTimer = setTimeout(() => { clearArmed = false; b.textContent = 'Vider l\'inventaire'; }, 4000);
+    return;
+  }
+  clearTimeout(clearTimer);
+  clearArmed = false;
+  b.textContent = 'Vider l\'inventaire';
+  state.inv = [];
+  save();
+  renderInv();
+  flash('Inventaire vidé.', true);
+});
+
+$('copyBtn').addEventListener('click', async () => {
+  const c = calc();
+  const txt = c.label + ' : ' + fmtKg(c.kgPerM) + ' de cuivre par mètre, ' + fmtEur(c.valPerM) + ' par mètre. Pour ' + fmt(c.len, 2) + ' m : ' + fmtKg(c.kgL) + ', ' + fmtEur(c.valL) + '.';
+  try{
+    await navigator.clipboard.writeText(txt);
+    flash('Résumé copié.', true);
+  }catch(e){
+    flash('Copie impossible ici, voici le texte : ' + txt, false);
+  }
+});
+
+// Restaure les réglages sauvegardés
+$('priceIn').value = state.price;
+$('recIn').value = state.rec;
+render();
+</script>
+</body>
+</html>
